@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s),names=['산들 초원','노을 협곡','벚꽃 봉우리','별빛 하늘성'];
-let profile={id:0,max:1,sound:true,best:{}};
+let profile={id:0,max:1,music:true,sound:true,best:{}};
 try{Object.assign(profile,JSON.parse(localStorage.skyHop1))}catch{}
 function save(){try{localStorage.skyHop1=JSON.stringify(profile)}catch{}}
 let mode='home',audio,stage=1,p,base,plats,items,mobs,fx,flag,goal,checkpoint,life,score,levelEnd;
@@ -21,20 +21,39 @@ function unlock(){try{audio??=new (window.AudioContext||window.webkitAudioContex
 document.addEventListener('pointerdown',unlock);
 function clearInput(){keys.clear();fingers.clear();buffer=0}
 function screen(m,html){
+ if(m!=='play')stopBand();
  mode=m;clearInput();ui.innerHTML=html;
  ui.querySelectorAll('canvas').forEach(el=>hero(+el.dataset.id,0,0,2,false,false,false,el.getContext('2d')))
 }
 function portrait(id){return '<canvas width="32" height="32" data-id="'+id+'"></canvas>'}
 function btn(txt,act,cls=''){return '<button class="'+cls+'" data-act="'+act+'">'+txt+'</button>'}
 function title(n){return (1+Math.floor((n-1)/3))+'-'+(1+(n-1)%3)}
+const powers=[0,1,2,0,1,2,0];
+function available(i){return i<3||[1,2,3].every(n=>profile.best[(i-3)*3+n]!=null)}
+function slot(){try{return JSON.parse(localStorage.skyHopSlot2||'null')}catch{return null}}
+function storeGame(){
+ const snapshot={stage,id:profile.id,p,life,score,plats,mobs,items,flag,goal,checkpoint,levelEnd,airJump,coyote,cam};
+ try{localStorage.skyHopSlot2=JSON.stringify(snapshot);pauseMenu('저장 완료 · '+title(stage)+' · 코인 '+score)}
+ catch{pauseMenu('저장하지 못했어요. 기기 저장 공간을 확인해 주세요.')}
+}
+function loadGame(){
+ const f=slot();if(!f)return;
+ ({stage,p,life,score,plats,mobs,items,flag,goal,checkpoint,levelEnd,airJump,coyote,cam}=f);
+ profile.id=f.id;theme=Math.floor((stage-1)/3);fx=[];save();playUI()
+}
 function mainMenu(){
- screen('home','<div class="corner">'+btn('⚙','help')+'</div><div id="menu">'+btn('▶　'+(profile.max===1?'모험 시작':profile.best[12]?'다시 모험':'이어하기')+'　'+title(profile.max),'play','gold')+btn(portrait(profile.id)+'캐릭터','chars')+btn('▦　스테이지','levels')+'</div><div class="credit">Made by Arizin</div>')
+ let f=slot();
+ screen('home','<div class="corner">'+(f?btn('불러오기 · '+title(f.stage),'load','load'):'')+btn('⚙','help')+'</div><div id="menu">'+btn('▶　'+(profile.max===1?'모험 시작':profile.best[12]?'다시 모험':'이어하기')+'　'+title(profile.max),'play','gold')+btn(portrait(profile.id)+'캐릭터','chars')+btn('▦　스테이지','levels')+'</div><div class="credit">Made by Arizin</div>')
 }
 function modal(m,t,content,back='home'){
  screen(m,'<div class="shade"></div><div class="card"><h2>'+t+'</h2>'+content+(back?btn('돌아가기',back):'')+'</div>')
 }
 function chars(){
- modal('chars','캐릭터 선택','<div class="heroes">'+heroes.map(([name,ability],i)=>btn(portrait(i)+name+'<small>'+ability+'</small>','hero'+i,profile.id===i?'gold':'')).join('')+'</div><p>'+['점프 중 한 번 더 누르면 다시 뛰어요.','한 번에 가장 높이 뛰어요.','점프 버튼을 길게 눌러 천천히 내려와요.'][profile.id]+'</p>'+btn('선택 완료','home','gold'),null)
+ let cards=heroes.map(([name,ability],i)=>{
+ let open=available(i);
+ return '<button data-act="hero'+i+'" '+(open?'':'disabled')+' class="'+(profile.id===i?'gold':'')+'">'+portrait(i)+name+'<small>'+(open?ability:(i-2)+'월드 완료')+'</small></button>'
+ }).join('');
+ modal('chars','캐릭터 선택','<div class="heroes">'+cards+'</div><p>'+['공중에서 한 번 더 뛰어요.','가장 높이 뛸 수 있어요.','점프를 누르고 있으면 천천히 내려와요.'][powers[profile.id]]+'</p>'+btn('선택 완료','home','gold'),null)
 }
 function levels(){
  let html='<div class="levels">';
@@ -45,18 +64,22 @@ function levels(){
  modal('levels','스테이지',html+'</div><p>1 산들 초원 · 2 노을 협곡<br>3 벚꽃 봉우리 · 4 별빛 하늘성</p>')
 }
 function help(){
- modal('help','모험 안내','<p>섬을 건너 빛나는 문으로 들어가세요.<br>슬라임은 위에서 밟고, 별 상자는 아래에서<br>두드리면 보너스 코인을 얻어요.<br>코인 20개마다 하트 1개를 회복합니다.<br>빨간 깃발을 지나면 체력을 회복하고<br>그 지점에서 다시 시작할 수 있어요.</p><p>PC　← → 또는 A D · 점프 Space<br>모바일　◀ ▶ 이동 · ↑ 점프<br>가로로 돌리면 더 멀리 보여요.</p>'+btn('효과음　'+(profile.sound?'켜짐':'꺼짐'),'audio'))
+ modal('help','모험 안내','<p>섬을 건너 빛나는 문으로 들어가세요.<br>슬라임은 위에서 밟고, 별 상자는 아래에서<br>두드리면 보너스 코인을 얻어요.<br>코인 20개마다 하트 1개를 회복합니다.<br>빨간 깃발을 지나면 체력을 회복하고<br>그 지점에서 다시 시작할 수 있어요.</p><p>PC　← → 또는 A D · 점프 Space<br>모바일　◀ ▶ 이동 · ↑ 점프<br>짧게 누르면 낮게, 길게 누르면 높이 뛰어요.<br>Ⅱ → 저장하기로 현재 위치를 저장하세요.</p>'+btn('배경음악　'+(profile.music?'켜짐':'꺼짐'),'music')+btn('효과음　'+(profile.sound?'켜짐':'꺼짐'),'audio'))
 }
 function pause(){
  if(mode!=='play')return;
- modal('pause','잠시 쉬기',btn('계속하기','continue','gold')+btn('다시 시작','retry')+btn('메인 화면','home'),null)
+ pauseMenu()
+}
+function pauseMenu(message=''){
+ let f=slot();
+ modal('pause','잠시 쉬기','<div id="msg">'+(message||(f?'저장 기록 '+title(f.stage)+' · '+heroes[f.id][0]+' · 코인 '+f.score:'이 기기에 한 개의 기록을 저장할 수 있어요.'))+'</div>'+btn('계속하기','continue','gold')+'<div class="pair">'+btn(f?'덮어쓰기':'저장하기','store')+(f?btn('불러오기','load'):'')+'</div>'+btn('배경음악　'+(profile.music?'켜짐':'꺼짐'),'music')+btn('다시 시작','retry')+btn('메인 화면','home'),null)
 }
 ui.onclick=e=>{
  let a=e.target.closest('button')?.dataset.act;if(!a)return;
  sound(460);
- if(a.startsWith('hero')){profile.id=+a.slice(4);save();chars();return}
+ if(a.startsWith('hero')&&available(+a.slice(4))){profile.id=+a.slice(4);save();chars();return}
  if(a.startsWith('go')){start(+a.slice(2));return}
- const actions={play:()=>start(profile.max),home:mainMenu,chars,levels,help,pause,continue:playUI,retry:()=>start(stage),next:()=>start(stage+1),audio:()=>{profile.sound=!profile.sound;save();help()}};
+ const actions={play:()=>start(profile.max),home:mainMenu,chars,levels,help,pause,continue:playUI,retry:()=>start(stage),store:storeGame,load:loadGame,music:()=>{profile.music=!profile.music;save();if(mode==='pause')pauseMenu();else help()},audio:()=>{profile.sound=!profile.sound;save();help()}};
  actions[a]?.()
 };
 function playUI(){
@@ -80,13 +103,13 @@ window.onkeydown=e=>{
 };
 window.onkeyup=e=>keys.delete(bindings[e.code]);
 window.onblur=pause;document.onvisibilitychange=()=>{if(document.hidden)pause()};
-function start(n){
+function start(n,reward=-1){
  stage=n;theme=Math.floor((n-1)/3);score=0;life=3;cam=0;
  plats=[];items=[];mobs=[];fx=[];let x=0,y=0;
  let count=6+n;
  for(let i=0;i<count;i++){
  let w=i===0?182:i===count-1?200:146+((n*13+i*29)%65);
- if(i)y=[0,-16,8,-22,-4,14][(i*5+n)%6];
+ if(i)y=[0,-12,6,-15,-4,10][(i*5+n)%6];
  let platform={x,y,w,h:320,kind:'land',seed:i};plats.push(platform);
  if(i===Math.floor(count/2))flag={x:x+37,y};
  if(i>0&&i<count-1&&i!==Math.floor(count/2)&&i%2===1){
@@ -94,28 +117,41 @@ function start(n){
  mobs.push({x:start,y,lo:x+28,hi:x+w-24,v:(20+n*2)*(i%2?-1:1)})
  }
  if(i<count-1){
- let gap=32+Math.min(18,2*n)+(i*13+n)%17;
- for(let j=0;j<5;j++)items.push({x:x+w-23+(gap+46)*j/4,y:y-30-Math.sin(Math.PI*j/4)*32});
+ let gap=24+Math.min(16,2*n)+(i*13+n)%12;
+ for(let j=0;j<5;j++)items.push({x:x+w-23+(gap+46)*j/4,y:y-22-Math.sin(Math.PI*j/4)*25});
  if(i%3===0){
  let bx=x+(i?95:85);
- plats.push({x:bx,y:y-55,w:20,h:20,kind:'star'});
- if(i)items.push({x:bx+10,y:y-79})
+ plats.push({x:bx,y:y-46,w:20,h:20,kind:'star'});
+ if(i)items.push({x:bx+10,y:y-63})
  }else if(i%3===1){
- plats.push({x:x+48,y:y-51,w:64,h:13,kind:'ledge'});
- for(let j=0;j<3;j++)items.push({x:x+60+20*j,y:y-68})
+ plats.push({x:x+48,y:y-38,w:64,h:13,kind:'ledge'});
+ for(let j=0;j<3;j++)items.push({x:x+60+20*j,y:y-55})
  }
  x+=w+gap
  }else{goal={x:x+116,y};levelEnd=x+w}
  }
- checkpoint={x:39,y:0};respawn();playUI()
+ checkpoint={x:39,y:0};respawn();playUI();
+ if(reward>=0){
+ let notice=document.createElement('div');notice.className='notice';
+ notice.innerHTML=portrait(reward)+heroes[reward][0]+' 합류! 캐릭터 선택에서 만나요';
+ ui.append(notice);hero(reward,0,0,2,false,false,false,notice.querySelector('canvas').getContext('2d'))
+ }
 }
 function respawn(){p={x:checkpoint.x,y:checkpoint.y,vx:0,vy:0,ground:true,flip:false,safe:1};airJump=true;coyote=.1;buffer=0;cam=Math.max(0,p.x-W*.32)}
 function burst(x,y,col){
  for(let i=0;i<10;i++)fx.push({x,y,vx:Math.random()*120-60,vy:-Math.random()*110,t:.44,col})
 }
 function end(win){
- if(win){profile.max=Math.max(profile.max,Math.min(stage+1,12));profile.best[stage]=Math.max(profile.best[stage]||0,score);save();sound(780,.4)}
- modal('result',win?(stage===12?'구름섬 정복!':'스테이지 클리어'):'다시 도전해 볼까요?', '<p>'+names[theme]+' '+title(stage)+'　● '+score+(win?' · 최고 '+profile.best[stage]:'')+'</p>'+(win&&stage<12?btn('다음 스테이지','next','gold'):'')+btn('다시 도전','retry')+btn('스테이지 선택','levels')+btn('메인 화면','home'),null)
+ let reward=-1;
+ if(win){
+ const i=theme+3,locked=!available(i);
+ profile.max=Math.max(profile.max,Math.min(stage+1,12));
+ profile.best[stage]=Math.max(profile.best[stage]||0,score);
+ if(locked&&available(i))reward=i;
+ save();sound(780,.34);
+ if(stage<12){start(stage+1,reward);return}
+ }
+ modal('result',win?'구름섬 정복!':'다시 도전해 볼까요?', '<p>'+names[theme]+' '+title(stage)+'　● '+score+(win?' · 최고 '+profile.best[stage]:'')+'</p>'+(reward>=0?btn(portrait(reward)+heroes[reward][0]+' 합류! 캐릭터 선택','chars','gold'):'')+btn('다시 도전','retry')+btn('스테이지 선택','levels')+btn('메인 화면','home'),null)
 }
 function hurt(fall){
  if(!fall&&p.safe>0)return;
@@ -124,17 +160,19 @@ function hurt(fall){
  if(fall)respawn();else{p.safe=1.6;burst(p.x,p.y-10,'#ff5074')}
 }
 function tick(dt){
- let dir=+down('R')-down('L'),id=profile.id;
- let target=dir*142;p.vx+=Math.sign(target-p.vx)*Math.min(Math.abs(target-p.vx),dt*(p.ground?1460:930));
+ let dir=+down('R')-down('L'),id=powers[profile.id];
+ let target=dir*165;p.vx+=Math.sign(target-p.vx)*Math.min(Math.abs(target-p.vx),dt*(p.ground?1460:930));
  if(dir)p.flip=dir<0;
  coyote=p.ground?.095:coyote-dt;
  if(buffer>0&&(coyote>0||id===0&&airJump)){
  let second=coyote<=0;
- p.vy=second?-298:id===1?-382:-327;airJump=!second;p.ground=false;coyote=0;buffer=0;sound(second?545:345);
+ p.vy=second?-301:id===1?-404:-363;airJump=!second;p.ground=false;coyote=0;buffer=0;sound(second?545:345);
  burst(p.x,p.y,white)
  }
  buffer-=dt;p.safe-=dt;
- p.vy=Math.min(id===2&&down('J')?95:460,p.vy+dt*760);
+ const held=down('J');
+ const gravity=p.vy<0&&!held?2390:1400;
+ p.vy=Math.min(id===2&&held?145:540,p.vy+dt*gravity);
  let old=p.y;
  p.x=Math.max(7,Math.min(levelEnd-7,p.x+p.vx*dt));
  for(let b of plats){
@@ -204,11 +242,3 @@ function frame(ms){
 }
 mainMenu();requestAnimationFrame(frame);
 if(location.protocol!=='file:'&&navigator.serviceWorker)navigator.serviceWorker.register('./sw.js');
-
-
-
-
-
-
-
-

@@ -14,6 +14,13 @@ const heroes=[
  ['모찌','높은 점프','#fff4dc','#d5a5a0',['...##....##.....','..#oo#..#oo#....','..#op#..#op#....','..#op#..#op#....','..#oo####oo##...','..#ooooooooo#...','.#oooo#ooo#oo#..','.#oooo#ooo#oo#..','.#oopoooooopo#..','..#ooooo#ooo#...','...#########....','..#rrrrrrry#....','.#roowwwwoo#....','..#oswwwsso#....','..#oo####oo#....','..###....###....']],
  ['토비','느린 낙하','#5364ae','#34467a',['................','......##........','....##oo##......','...#oooooo##....','..#ooooooooo#...','..#oowwwooww#...','.#ooww#www#ww#..','.#ooww#www#ww#..','.#oopwwyyywpw#..','..#wwwwwywww#...','...#########....','..#gggggggy#....','.#oowwwwwwoo#...','.#oswwwwwsso#...','..#yy####yy#....','..###....###....']]
 ];
+// A kitten, a panda, a sprout chick and a baby dragon.
+heroes.push(
+ ['베리','더블 점프','#ff98be','#dd5097',['................','..##.......##...','..#o#..y..#o#...','..#po##r##op#...','..#ooowwwooo#...','.#ooowwwwwooo#..','.#ooww#www#wo#..','.#ooww#www#wo#..','.#opwwwwwwwpo#..','..#wwwrpwww#....','...#########....','..#ryrrrryr#....','.#oowwwwwwoo#...','..#oswwwsso#....','..#oo####oo#....','..###....###....']],
+ ['콩떡','높은 점프','#fff7de','#39344e',['................','..###......###..','.#sss######sss#.','.#ssooooooooss#.','..#oooooooooo#..','.#ooosssoossso#.','.#oos#wsos#ws#..','.#oos##sos##s#..','.#opoooo#ooopo#.','..#ooooowooo#...','...#########....','..#gggygggg#....','.#ssowwwwoss#...','..#sswwwsss#....','..#ss####ss#....','..###....###....']],
+ ['삐요','느린 낙하','#ffdf58','#ee923b',['.....##..##.....','.....#g##g#.....','......#gg#......','....###gg###....','...#oooooooo#...','..#oooooooooo#..','.#oooo#ooo#ooo#.','.#oooo#ooo#ooo#.','.#oopoorrr oopo#.'.replace(' ',''),'..#oooossoooo#..','...##########...','..#bbbybbbbb#...','.#oowwwwwwoo#...','..#oswwwsso#....','..#ss####ss#....','..###....###....']],
+ ['미르','더블 점프','#70e5cb','#369bac',['...##.....##....','..#yy#...#yy#...','..#oy#####yo#...','..#ooyoyoyoo#...','.#ooooooooooo#..','##osooooooooo##.','#sooow#oow#oos#.','##ooow#oow#oo##.','.#oppwwwwwwpp#..','..#ww#ww#www#...','...#########....','..#rrryrrrr#....','.#oowyyyywoo#...','..#oswwwsso#....','..#oo####oo#....','..###....###....']]
+);
 function hero(id,x,y,s,flip=false,run=false,air=false,q=ctx){
  let [,,o,b,rows]=heroes[id],r=rows.slice();
  if(air||run&&Math.floor(time*11)%2){r[14]='.#ooo####ooo#...';r[15]='.####....####...'}
@@ -98,5 +105,3 @@ function splash(){
  for(let i=-1;i<=1;i++)coin(W/2+i*50*s,y-(i?79:94)*s+Math.sin(time*3+i)*2,2*s);
  logo(H*(W<H?.155:.067))
 }
-
-

@@ -52,7 +52,20 @@ small{font-size:12px}
  .levels button,.card>button{padding:6px 10px 9px}
 }
 @media(max-width:620px) and (orientation:landscape){.credit{display:none}}
+
+.heroes{grid-template-columns:repeat(4,1fr);gap:7px}
+.heroes canvas{width:min(14vw,58px);height:auto}
+.heroes button{font-size:14px}
+.heroes small{font-size:11px}
+.heroes button:disabled{opacity:.68;background:#dfd6ce}
+.heroes button:disabled canvas{filter:grayscale(1)}
+.notice{position:absolute;top:16%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:12px;background:#20223ee6;color:#fff4b2;white-space:nowrap;font-size:15px;animation:fade 3.2s forwards}
+.notice canvas{width:36px}
+@keyframes fade{80%{opacity:1}100%{opacity:0}}
+.corner .load{width:auto;font:900 14px sans-serif;padding:0 10px 3px}
+#msg{color:#77401c;font-size:14px}
+.card .pair{display:flex;gap:10px;margin-top:12px}
+.pair button{flex:1;font-size:14px}
 </style></head>
 <body><main><canvas id="world"></canvas><div id="ui"></div></main>
-<script src="art.js"></script><script src="game.js"></script></body></html>
-
+<script src="art.js"></script><script src="music.js"></script><script src="game.js"></script></body></html>
