@@ -11,14 +11,48 @@ function resize(){
  base=round(H*(ratio<1?.61:.69));ctx.imageSmoothingEnabled=false
 }
 resize();window.addEventListener('resize',resize);
-function sound(f,d=.09){
- if(!profile.sound||!audio)return;
- let o=audio.createOscillator(),v=audio.createGain();o.type='triangle';o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(f*1.45,audio.currentTime+d);
- v.gain.value=.11;v.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);
- o.connect(v);v.connect(audio.destination);o.start();o.stop(audio.currentTime+d)
+function sound(f,d=.09,test=false){
+ if((!profile.sound&&!test)||!audio||audio.state==='closed')return;
+ const o=audio.createOscillator(),v=audio.createGain(),t=audio.currentTime;
+ o.type='triangle';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*1.45,t+d);
+ v.gain.setValueAtTime(.16,t);v.gain.exponentialRampToValueAtTime(.001,t+d);
+ o.connect(v);v.connect(audio.destination);o.start(t);o.stop(t+d)
 }
-function unlock(){try{audio??=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume()}catch{}}
-document.addEventListener('pointerdown',unlock);
+function unlock(force=false){
+ if(document.hidden||(!force&&!profile.music&&!profile.sound))return;
+ if(!force&&audio?.state==='running')return;
+ // Request media playback on Safari before initializing Web Audio.
+ try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+ try{
+  if(force&&audio){
+   stopBand();audio.onstatechange=null;audio.close().catch(()=>{});audio=null
+  }
+  if(!audio||audio.state==='closed'){
+   const Context=window.AudioContext||window.webkitAudioContext;
+   if(!Context)return;
+   audio=new Context();
+   audio.onstatechange=()=>music()
+  }
+  if(audio.state!=='running')audio.resume().then(music).catch(()=>{});
+  const prime=audio.createBufferSource();
+  prime.buffer=audio.createBuffer(1,1,audio.sampleRate);
+  prime.connect(audio.destination);prime.start(0)
+ }catch(err){console.warn('Audio start',err)}
+}
+function testAudio(){
+ unlock(true);
+ const status=$('#soundStatus');
+ if(!audio){status.textContent='오디오를 지원하는 Safari에서 열어 주세요.';return}
+ sound(440,.32,true);
+ setTimeout(()=>sound(660,.4,true),320);
+ let t=audio.currentTime;
+ setTimeout(()=>{
+  status.textContent=audio.state==='running'&&audio.currentTime>t?'두 음이 안 들리면 미디어 음량과 블루투스 출력을 확인하세요.':'재생이 중단됐어요. 화면을 다시 눌러 주세요.'
+ },850)
+}
+for(const event of ['touchend','pointerup','click','keydown']){
+ document.addEventListener(event,()=>unlock(),{capture:true,passive:true})
+}
 function clearInput(){keys.clear();fingers.clear();buffer=0}
 function screen(m,html){
  if(m!=='play')stopBand();
@@ -64,7 +98,7 @@ function levels(){
  modal('levels','스테이지',html+'</div><p>1 산들 초원 · 2 노을 협곡<br>3 벚꽃 봉우리 · 4 별빛 하늘성</p>')
 }
 function help(){
- modal('help','모험 안내','<p>섬을 건너 빛나는 문으로 들어가세요.<br>슬라임은 위에서 밟고, 별 상자는 아래에서<br>두드리면 보너스 코인을 얻어요.<br>코인 20개마다 하트 1개를 회복합니다.<br>빨간 깃발을 지나면 체력을 회복하고<br>그 지점에서 다시 시작할 수 있어요.</p><p>PC　← → 또는 A D · 점프 Space<br>모바일　◀ ▶ 이동 · ↑ 점프<br>짧게 누르면 낮게, 길게 누르면 높이 뛰어요.<br>Ⅱ → 저장하기로 현재 위치를 저장하세요.</p>'+btn('배경음악　'+(profile.music?'켜짐':'꺼짐'),'music')+btn('효과음　'+(profile.sound?'켜짐':'꺼짐'),'audio'))
+ modal('help','모험 안내','<p>섬을 건너 빛나는 문으로 들어가세요.<br>슬라임은 위에서 밟고, 별 상자는 아래에서<br>두드리면 보너스 코인을 얻어요.<br>코인 20개마다 하트 1개를 회복합니다.<br>빨간 깃발을 지나면 체력을 회복하고<br>그 지점에서 다시 시작할 수 있어요.</p><p>PC　← → 또는 A D · 점프 Space<br>모바일　◀ ▶ 이동 · ↑ 점프<br>짧게 누르면 낮게, 길게 누르면 높이 뛰어요.<br>Ⅱ → 저장하기로 현재 위치를 저장하세요.</p>'+btn('소리 테스트','testAudio')+'<p id="soundStatus" role="status"></p>'+btn('배경음악　'+(profile.music?'켜짐':'꺼짐'),'music')+btn('효과음　'+(profile.sound?'켜짐':'꺼짐'),'audio'))
 }
 function pause(){
  if(mode!=='play')return;
@@ -76,10 +110,10 @@ function pauseMenu(message=''){
 }
 ui.onclick=e=>{
  let a=e.target.closest('button')?.dataset.act;if(!a)return;
- sound(460);
+ if(a!=='testAudio')sound(460);
  if(a.startsWith('hero')&&available(+a.slice(4))){profile.id=+a.slice(4);save();chars();return}
  if(a.startsWith('go')){start(+a.slice(2));return}
- const actions={play:()=>start(profile.max),home:mainMenu,chars,levels,help,pause,continue:playUI,retry:()=>start(stage),store:storeGame,load:loadGame,music:()=>{profile.music=!profile.music;save();if(mode==='pause')pauseMenu();else help()},audio:()=>{profile.sound=!profile.sound;save();help()}};
+ const actions={testAudio,play:()=>start(profile.max),home:mainMenu,chars,levels,help,pause,continue:playUI,retry:()=>start(stage),store:storeGame,load:loadGame,music:()=>{profile.music=!profile.music;unlock();save();if(mode==='pause')pauseMenu();else help()},audio:()=>{profile.sound=!profile.sound;unlock();save();help()}};
  actions[a]?.()
 };
 function playUI(){
@@ -102,7 +136,7 @@ window.onkeydown=e=>{
  e.preventDefault();unlock();keys.add(k);if(k==='J')buffer=.13
 };
 window.onkeyup=e=>keys.delete(bindings[e.code]);
-window.onblur=pause;document.onvisibilitychange=()=>{if(document.hidden)pause()};
+window.onblur=pause;document.onvisibilitychange=()=>{if(document.hidden)pause();else if(audio)unlock()};
 function start(n,reward=-1){
  stage=n;theme=Math.floor((n-1)/3);score=0;life=3;cam=0;
  plats=[];items=[];mobs=[];fx=[];let x=0,y=0;
