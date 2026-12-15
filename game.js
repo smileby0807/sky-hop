@@ -8,7 +8,12 @@ let keys=new Set(),fingers=new Map(),buffer=0,coyote=0,airJump=false;
 function resize(){
  let ratio=canvas.clientWidth/canvas.clientHeight;
  H=canvas.height=round(Math.max(300,232/ratio));W=canvas.width=round(H*ratio);
- base=round(H*(ratio<1?.61:.69));ctx.imageSmoothingEnabled=false
+ base=round(H*(ratio<1?.61:.69));ctx.imageSmoothingEnabled=false;
+ const pad=ui.querySelector('.pad');
+ if(pad){
+  // Leave the lowest island and the player's feet visible above the controls.
+  base=Math.min(base,Math.floor(pad.getBoundingClientRect().top*H/canvas.clientHeight)-17)
+ }
 }
 resize();window.addEventListener('resize',resize);
 function sound(f,d=.09,test=false){
@@ -18,20 +23,38 @@ function sound(f,d=.09,test=false){
  v.gain.setValueAtTime(.16,t);v.gain.exponentialRampToValueAtTime(.001,t+d);
  o.connect(v);v.connect(audio.destination);o.start(t);o.stop(t+d)
 }
+function releaseAudio(){
+ if(!audio)return;
+ stopBand();
+ const old=audio;audio=null;old.onstatechange=null;
+ if(old.state!=='closed')old.close().catch(()=>{})
+}
+function background(){
+ pause();
+ // A returning iOS audio context can report "running" even when its output has stopped.
+ // Create the replacement only on a fresh user gesture.
+ releaseAudio()
+}
 function unlock(force=false){
  if(document.hidden||(!force&&!profile.music&&!profile.sound))return;
  if(!force&&audio?.state==='running')return;
  // Request media playback on Safari before initializing Web Audio.
  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
  try{
-  if(force&&audio){
-   stopBand();audio.onstatechange=null;audio.close().catch(()=>{});audio=null
-  }
+  if(force)releaseAudio();
   if(!audio||audio.state==='closed'){
    const Context=window.AudioContext||window.webkitAudioContext;
    if(!Context)return;
    audio=new Context();
-   audio.onstatechange=()=>music()
+   const current=audio;
+   current.onstatechange=()=>{
+    if(current!==audio)return;
+    if(current.state==='interrupted'){background();return}
+    music()
+   };
+   setTimeout(()=>{
+    if(current===audio&&mode==='play'&&current.currentTime===0)background()
+   },1200)
   }
   if(audio.state!=='running')audio.resume().then(music).catch(()=>{});
   const prime=audio.createBufferSource();
@@ -44,10 +67,10 @@ function testAudio(){
  const status=$('#soundStatus');
  if(!audio){status.textContent='오디오를 지원하는 Safari에서 열어 주세요.';return}
  sound(440,.32,true);
- setTimeout(()=>sound(660,.4,true),320);
- let t=audio.currentTime;
+ setTimeout(()=>{if(audio===tested)sound(660,.4,true)},320);
+ const tested=audio,t=audio.currentTime;
  setTimeout(()=>{
-  status.textContent=audio.state==='running'&&audio.currentTime>t?'두 음이 안 들리면 미디어 음량과 블루투스 출력을 확인하세요.':'재생이 중단됐어요. 화면을 다시 눌러 주세요.'
+  if(audio!==tested)return;status.textContent=audio.state==='running'&&audio.currentTime>t?'두 음이 안 들리면 미디어 음량과 블루투스 출력을 확인하세요.':'재생이 중단됐어요. 화면을 다시 눌러 주세요.'
  },850)
 }
 for(const event of ['touchend','pointerup','click','keydown']){
@@ -106,19 +129,19 @@ function pause(){
 }
 function pauseMenu(message=''){
  let f=slot();
- modal('pause','잠시 쉬기','<div id="msg">'+(message||(f?'저장 기록 '+title(f.stage)+' · '+heroes[f.id][0]+' · 코인 '+f.score:'이 기기에 한 개의 기록을 저장할 수 있어요.'))+'</div>'+btn('계속하기','continue','gold')+'<div class="pair">'+btn(f?'덮어쓰기':'저장하기','store')+(f?btn('불러오기','load'):'')+'</div>'+btn('배경음악　'+(profile.music?'켜짐':'꺼짐'),'music')+btn('다시 시작','retry')+btn('메인 화면','home'),null)
+ modal('pause','잠시 쉬기','<div id="msg">'+(message||(f?'저장 기록 '+title(f.stage)+' · '+heroes[f.id][0]+' · 코인 '+f.score:'이 기기에 한 개의 기록을 저장할 수 있어요.'))+'</div>'+btn('계속하기','continue','gold')+'<div class="pair">'+btn(f?'덮어쓰기':'저장하기','store')+(f?btn('불러오기','load'):'')+'</div>'+'<div class="pair">'+btn('음악 '+(profile.music?'켜짐':'꺼짐'),'music')+btn('소리 복구','restore')+'</div>'+btn('다시 시작','retry')+btn('메인 화면','home'),null)
 }
 ui.onclick=e=>{
  let a=e.target.closest('button')?.dataset.act;if(!a)return;
- if(a!=='testAudio')sound(460);
+ if(a!=='testAudio'&&a!=='restore')sound(460);
  if(a.startsWith('hero')&&available(+a.slice(4))){profile.id=+a.slice(4);save();chars();return}
  if(a.startsWith('go')){start(+a.slice(2));return}
- const actions={testAudio,play:()=>start(profile.max),home:mainMenu,chars,levels,help,pause,continue:playUI,retry:()=>start(stage),store:storeGame,load:loadGame,music:()=>{profile.music=!profile.music;unlock();save();if(mode==='pause')pauseMenu();else help()},audio:()=>{profile.sound=!profile.sound;unlock();save();help()}};
+ const actions={restore:()=>{unlock(true);sound(560,.35,true);pauseMenu('소리 연결을 새로 시작했어요.')},testAudio,play:()=>start(profile.max),home:mainMenu,chars,levels,help,pause,continue:playUI,retry:()=>start(stage),store:storeGame,load:loadGame,music:()=>{profile.music=!profile.music;unlock();save();if(mode==='pause')pauseMenu();else help()},audio:()=>{profile.sound=!profile.sound;unlock();save();help()}};
  actions[a]?.()
 };
 function playUI(){
- screen('play','<div class="hud"><span>'+title(stage)+'</span><span class="hp"></span><span id="money"></span></div><div class="corner">'+btn('Ⅱ','pause')+'</div>'+(touch?'<div class="pad"><button data-key="L">◀</button><button data-key="R">▶</button><button data-key="J" class="gold">↑</button></div>':'<div class="tip">A D 또는 ← → 이동　·　Space 점프　·　Esc 일시정지</div>'));
- hud();
+ screen('play','<div class="hud"><span>'+title(stage)+'</span><span class="hp"></span><span id="money"></span></div><div class="corner">'+btn('Ⅱ','pause')+'</div>'+(touch?'<div class="pad"><button aria-label="왼쪽" data-key="L">◀</button><button aria-label="오른쪽" data-key="R">▶</button><button aria-label="점프" data-key="J" class="gold">↑</button></div>':'<div class="tip">A D 또는 ← → 이동　·　Space 점프　·　Esc 일시정지</div>'));
+ resize();hud();
  ui.querySelectorAll('[data-key]').forEach(b=>{
  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);let k=b.dataset.key;fingers.set(e.pointerId,k);b.classList.add('held');if(k==='J')buffer=.13};
  b.onlostpointercapture=b.onpointerup=b.onpointercancel=e=>{fingers.delete(e.pointerId);b.classList.remove('held')}
@@ -136,7 +159,11 @@ window.onkeydown=e=>{
  e.preventDefault();unlock();keys.add(k);if(k==='J')buffer=.13
 };
 window.onkeyup=e=>keys.delete(bindings[e.code]);
-window.onblur=pause;document.onvisibilitychange=()=>{if(document.hidden)pause();else if(audio)unlock()};
+window.addEventListener('blur',background);
+window.addEventListener('pagehide',background);
+document.addEventListener('freeze',background);
+window.addEventListener('pageshow',event=>{if(event.persisted)background()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)background()});
 function start(n,reward=-1){
  stage=n;theme=Math.floor((n-1)/3);score=0;life=3;cam=0;
  plats=[];items=[];mobs=[];fx=[];let x=0,y=0;
