@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#48baf6"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
+<title>Sky Hop · 구름섬 원정대</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#16263e;color:#282945;font-family:Arial,'Malgun Gothic',sans-serif;font-weight:900;overflow:hidden}
+main{position:relative;height:100vh;height:100dvh;margin:auto;overflow:hidden;background:#50c8ff}
+canvas{display:block;image-rendering:pixelated}
+#world{width:100%;height:100%}
+#ui{position:absolute;inset:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));pointer-events:none}
+button,.card{border:3px solid #302b47;border-radius:14px;background:#fff7de;box-shadow:inset 0 -4px #dfc597,inset 0 3px #fff,0 4px #302b47;color:inherit;font:inherit;pointer-events:auto}
+button{cursor:pointer;padding:10px 14px 13px;display:flex;justify-content:center;align-items:center;gap:8px;white-space:nowrap;font-size:16px;font-weight:900}
+button:active,.held{transform:translateY(3px);box-shadow:inset 0 3px #0002,0 1px #302b47}
+button:disabled{opacity:.46;cursor:default}
+.gold{background:#ffce39;box-shadow:inset 0 -5px #f1942e,inset 0 4px #fff6a1,0 4px #302b47}
+#menu{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);width:min(86vw,340px,54vh);display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#menu button{font-size:clamp(14px,2.3vh,18px);height:clamp(42px,7vh,54px)}
+#menu .gold{grid-column:1/-1;font-size:clamp(18px,3vh,25px);height:clamp(50px,8.5vh,66px)}
+.credit{position:absolute;bottom:-4px;text-align:center;width:100%;color:#ffedc7;font-size:13px;letter-spacing:1px;text-shadow:0 2px #241931}
+#menu canvas{width:32px;height:32px}
+.corner{position:absolute;right:0;top:0;display:flex;gap:10px}
+.corner button{width:45px;height:43px;font:bold 20px Arial;padding:0 0 4px}
+.shade{position:absolute;inset:-100px;background:#10203a88;pointer-events:auto}
+.card{width:min(100%,400px);padding:20px;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;max-height:96%;overflow:auto;touch-action:pan-y}
+.card *{touch-action:pan-y}
+h2{font-size:24px;margin:0 0 14px}
+p{font-size:15px;line-height:1.7;margin:10px 0}
+.card>button{width:100%;margin-top:12px}
+.heroes,.levels{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.heroes button{flex-direction:column;padding:8px 0 12px;gap:5px;font-size:15px}
+.heroes canvas{width:64px;height:64px}
+small{font-size:12px}
+.levels button{font-size:14px;padding:10px 4px}
+.levels .done{background:#99f1af;box-shadow:inset 0 -4px #4bc588,0 4px #302b47}
+.hud{display:flex;gap:10px;align-items:center;font-size:16px;color:white;text-shadow:1px 2px #211d37}
+.hud span{background:#122241bd;padding:7px 10px;border-radius:12px}
+#money{color:#ffe168}.hud .hp{color:#ff7780;letter-spacing:1px}
+.pad{position:absolute;bottom:4%;display:flex;gap:10px;width:100%;padding:0 2%;pointer-events:none}
+.pad button{opacity:.86;font-size:26px;width:clamp(60px,16vw,85px);height:clamp(58px,16vw,80px);border-radius:22px}
+.pad .gold{margin-left:auto;border-radius:50%}
+.tip{position:absolute;bottom:2%;width:100%;text-align:center;color:white;text-shadow:0 1px 3px black;font-size:14px}
+@media(max-height:610px) and (orientation:landscape){
+ #menu{display:flex;width:auto;bottom:4%;align-items:center;gap:8px}
+ #menu .gold{order:1}#menu button:last-child{order:2}
+ .credit{left:6px;text-align:left;font-size:10px}
+ .pad button{height:58px;width:64px}
+ .card{padding:12px}h2{margin-bottom:8px;font-size:20px}
+ .levels button,.card>button{padding:6px 10px 9px}
+}
+@media(max-width:620px) and (orientation:landscape){.credit{display:none}}
+</style></head>
+<body><main><canvas id="world"></canvas><div id="ui"></div></main>
+<script src="art.js"></script><script src="game.js"></script></body></html>
+
